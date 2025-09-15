@@ -18,6 +18,16 @@ from config import *
 
 
 from worker_reports import WorkerReportGenerator
+from realtime_dashboard_updater import RealtimeDashboardUpdater
+
+# Import AI Risk Prediction
+try:
+    from ai_risk_predictor import AIRiskPredictor
+    from analytics_engine import AnalyticsEngine
+    AI_RISK_AVAILABLE = True
+except ImportError:
+    AI_RISK_AVAILABLE = False
+    st.warning("⚠️ AI Risk Prediction not available - install required dependencies")
 
 # Page configuration
 st.set_page_config(
@@ -60,15 +70,17 @@ def load_compliance_data():
     if not os.path.exists(csv_path):
         return pd.DataFrame()
     try:
-        # First, try reading with header
-        df = pd.read_csv(csv_path)
+        # Try reading with error handling for malformed lines
+        df = pd.read_csv(csv_path, on_bad_lines='skip')
+        
         # If the expected columns are missing (legacy files without header), re-read with names
         if 'timestamp' not in df.columns:
             expected_cols = [
                 'timestamp', 'compliant', 'score', 'missing_items',
                 'violations', 'detected_items', 'num_detections', 'frame_path'
             ]
-            df = pd.read_csv(csv_path, header=None, names=expected_cols)
+            df = pd.read_csv(csv_path, header=None, names=expected_cols, on_bad_lines='skip')
+        
         # Parse and coerce types
         if 'timestamp' in df.columns:
             df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
@@ -78,6 +90,10 @@ def load_compliance_data():
             )
         if 'score' in df.columns:
             df['score'] = pd.to_numeric(df['score'], errors='coerce').fillna(0)
+        
+        # Remove rows with invalid timestamps
+        df = df.dropna(subset=['timestamp'])
+        
         return df
     except Exception as e:
         st.error(f"Error loading data: {e}")
@@ -177,6 +193,215 @@ def create_violation_analysis(df):
     
     return fig
 
+def display_ai_risk_prediction():
+    """Display AI risk prediction results"""
+    if not AI_RISK_AVAILABLE:
+        st.warning("⚠️ AI Risk Prediction not available. Please install required dependencies.")
+        return
+    
+    st.header("🤖 AI Risk Prediction & Analysis")
+    
+    # Initialize AI components
+    if 'ai_risk_predictor' not in st.session_state:
+        with st.spinner("Loading AI models..."):
+            try:
+                st.session_state.ai_risk_predictor = AIRiskPredictor()
+                st.session_state.analytics_engine = AnalyticsEngine()
+                st.success("✅ AI models loaded successfully!")
+            except Exception as e:
+                st.error(f"❌ Error loading AI models: {e}")
+                return
+    
+    # Risk prediction controls
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        if st.button("🔮 Predict Current Risk", key="predict_current"):
+            with st.spinner("Analyzing current risk..."):
+                try:
+                    current_data = load_compliance_data()
+                    if not current_data.empty:
+                        risk_prediction = st.session_state.ai_risk_predictor.predict_compliance_risk(current_data.tail(10))
+                        st.session_state.current_risk = risk_prediction
+                        st.success("✅ Risk prediction completed!")
+                    else:
+                        st.warning("⚠️ No data available for risk prediction")
+                except Exception as e:
+                    st.error(f"❌ Error predicting risk: {e}")
+    
+    with col2:
+        if st.button("📊 Generate Risk Report", key="generate_report"):
+            with st.spinner("Generating comprehensive risk report..."):
+                try:
+                    risk_report = st.session_state.ai_risk_predictor.generate_risk_report()
+                    st.session_state.risk_report = risk_report
+                    st.success("✅ Risk report generated!")
+                except Exception as e:
+                    st.error(f"❌ Error generating report: {e}")
+    
+    with col3:
+        if st.button("🔍 Analyze Text Report", key="analyze_text"):
+            text_input = st.text_area("Enter incident report or safety text to analyze:", key="text_input")
+            if text_input:
+                with st.spinner("Analyzing text..."):
+                    try:
+                        text_analysis = st.session_state.ai_risk_predictor.analyze_text_report(text_input)
+                        st.session_state.text_analysis = text_analysis
+                        st.success("✅ Text analysis completed!")
+                    except Exception as e:
+                        st.error(f"❌ Error analyzing text: {e}")
+    
+    # Display current risk prediction
+    if 'current_risk' in st.session_state:
+        st.subheader("🎯 Current Risk Assessment")
+        risk = st.session_state.current_risk
+        
+        col1, col2, col3, col4 = st.columns(4)
+        
+        with col1:
+            risk_level = risk.get('risk_level', 'Unknown')
+            risk_color = {'Low': 'green', 'Medium': 'orange', 'High': 'red'}.get(risk_level, 'gray')
+            st.metric("Risk Level", risk_level, delta=None)
+        
+        with col2:
+            st.metric("Compliance Risk", f"{risk.get('compliance_risk', 0):.1f}%")
+        
+        with col3:
+            st.metric("Incident Probability", f"{risk.get('incident_probability', 0):.1f}%")
+        
+        with col4:
+            st.metric("Behavioral Risk", f"{risk.get('behavioral_risk', 0):.1f}%")
+        
+        # Risk factors
+        if 'risk_factors' in risk:
+            st.subheader("⚠️ Key Risk Factors")
+            for factor in risk['risk_factors'][:5]:  # Show top 5
+                st.write(f"• {factor}")
+    
+    # Display risk report
+    if 'risk_report' in st.session_state:
+        st.subheader("📋 Comprehensive Risk Report")
+        report = st.session_state.risk_report
+        
+        # Summary metrics
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown("### 📊 Risk Summary")
+            st.write(f"**Overall Risk Score:** {report.get('overall_risk_score', 0):.1f}/100")
+            st.write(f"**Risk Level:** {report.get('risk_level', 'Unknown')}")
+            st.write(f"**Confidence:** {report.get('confidence', 0):.1f}%")
+        
+        with col2:
+            st.markdown("### 🎯 Predictions")
+            st.write(f"**Next 7 days incident risk:** {report.get('next_7_days_risk', 0):.1f}%")
+            st.write(f"**Next 30 days incident risk:** {report.get('next_30_days_risk', 0):.1f}%")
+            st.write(f"**Compliance trend:** {report.get('compliance_trend', 'Unknown')}")
+        
+        # Risk insights
+        if 'insights' in report:
+            st.markdown("### 💡 AI Insights")
+            for insight in report['insights'][:5]:  # Show top 5 insights
+                st.write(f"• {insight}")
+        
+        # Recommendations
+        if 'recommendations' in report:
+            st.markdown("### 🎯 Recommendations")
+            for i, rec in enumerate(report['recommendations'][:5], 1):  # Show top 5
+                st.write(f"{i}. {rec}")
+    
+    # Display text analysis
+    if 'text_analysis' in st.session_state:
+        st.subheader("📝 Text Analysis Results")
+        analysis = st.session_state.text_analysis
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown("### 🎭 Sentiment Analysis")
+            sentiment = analysis.get('sentiment', {})
+            st.write(f"**Sentiment:** {sentiment.get('label', 'Unknown')}")
+            st.write(f"**Confidence:** {sentiment.get('confidence', 0):.1f}%")
+        
+        with col2:
+            st.markdown("### 🏷️ Classification")
+            classification = analysis.get('classification', {})
+            st.write(f"**Category:** {classification.get('label', 'Unknown')}")
+            st.write(f"**Confidence:** {classification.get('confidence', 0):.1f}%")
+        
+        # Risk indicators
+        if 'risk_indicators' in analysis:
+            st.markdown("### ⚠️ Risk Indicators")
+            for indicator in analysis['risk_indicators']:
+                st.write(f"• {indicator}")
+
+def display_realtime_updates():
+    """Display real-time detection updates"""
+    st.markdown("---")
+    st.header("🔄 Real-time Detection Updates")
+    
+    # Initialize dashboard updater
+    if 'dashboard_updater' not in st.session_state:
+        st.session_state.dashboard_updater = RealtimeDashboardUpdater()
+    
+    # Auto-refresh every 5 seconds
+    if st.button("🔄 Refresh Updates", key="refresh_updates"):
+        st.rerun()
+    
+    # Get latest updates
+    try:
+        updates = st.session_state.dashboard_updater.get_latest_updates(10)
+        
+        if updates:
+            st.success(f"📊 {len(updates)} recent updates available")
+            
+            # Display latest updates
+            for i, update in enumerate(updates[-5:], 1):  # Show last 5 updates
+                update_time = update.get('timestamp', 'Unknown time')
+                update_type = update.get('type', 'unknown')
+                data = update.get('data', {})
+                
+                if update_type == 'compliance_update':
+                    compliant = data.get('compliant', False)
+                    score = data.get('score', 0)
+                    frame_num = data.get('frame_number', 0)
+                    
+                    status_icon = "✅" if compliant else "❌"
+                    status_text = "COMPLIANT" if compliant else "NON-COMPLIANT"
+                    status_color = "green" if compliant else "red"
+                    
+                    st.markdown(f"""
+                    <div style="border-left: 4px solid {status_color}; padding: 10px; margin: 5px 0; background-color: #f8f9fa;">
+                        <strong>{status_icon} Detection #{frame_num} - {status_text}</strong><br>
+                        <small>Score: {score:.1f}% | Time: {update_time}</small>
+                    </div>
+                    """, unsafe_allow_html=True)
+                else:
+                    st.info(f"📋 {update_type.replace('_', ' ').title()}: {update_time}")
+        else:
+            st.info("📭 No recent updates available. Start live detection to see real-time updates.")
+            
+    except Exception as e:
+        st.error(f"❌ Error loading updates: {e}")
+    
+    # Get dashboard stats
+    try:
+        stats = st.session_state.dashboard_updater.get_dashboard_stats()
+        if stats:
+            col1, col2, col3, col4 = st.columns(4)
+            
+            with col1:
+                st.metric("Total Detections", stats.get('total_detections', 0))
+            with col2:
+                st.metric("Compliant", stats.get('compliant_detections', 0))
+            with col3:
+                st.metric("Non-Compliant", stats.get('non_compliant_detections', 0))
+            with col4:
+                st.metric("Avg Score", f"{stats.get('avg_score', 0):.1f}%")
+                
+    except Exception as e:
+        st.warning(f"⚠️ Could not load dashboard stats: {e}")
+
 def main():
     """Main dashboard function"""
     # Header
@@ -196,8 +421,11 @@ def main():
     st.sidebar.metric("Average Score", f"{metrics['avg_score']:.1f}%")
     st.sidebar.metric("Violations Today", metrics['violations_today'])
     
+    # Real-time updates section
+    display_realtime_updates()
+    
     # Main content tabs
-    tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 Overview", "📈 Analytics", "🎥 Live Detection", "👷 Worker Reports", "⚙️ Settings"])
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["📊 Overview", "📈 Analytics", "🤖 AI Risk Prediction", "🎥 Live Detection", "👷 Worker Reports", "⚙️ Settings"])
     
     with tab1:
         st.header("📊 Compliance Overview")
@@ -233,7 +461,7 @@ def main():
             st.subheader("📋 Recent Detections")
             if not df.empty:
                 recent_df = df.tail(10)[['timestamp', 'compliant', 'score', 'missing_items', 'violations']]
-                st.dataframe(recent_df, width='stretch')
+                st.dataframe(recent_df, use_container_width=True)
     
     with tab2:
         st.header("📈 Analytics & Trends")
@@ -269,6 +497,9 @@ def main():
                 st.plotly_chart(fig_hourly, use_container_width=True)
     
     with tab3:
+        display_ai_risk_prediction()
+    
+    with tab4:
         st.header("🎥 Live Detection")
         
         # Live camera detection
@@ -349,7 +580,7 @@ def main():
                         annotated_frame_rgb = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
                         
                         # Display live feed
-                        live_feed_placeholder.image(annotated_frame_rgb, caption="Live PPE Detection", use_container_width=True)
+                        live_feed_placeholder.image(annotated_frame_rgb, caption="Live PPE Detection", use_column_width=True)
                         
                         # Display stats
                         elapsed = time.time() - start_time
@@ -418,7 +649,7 @@ def main():
             col1, col2 = st.columns(2)
             
             with col1:
-                st.image(annotated_image, caption="Detection Results", use_container_width=True)
+                st.image(annotated_image, caption="Detection Results", use_column_width=True)
             
             with col2:
                 st.subheader("Detection Results")
@@ -440,7 +671,7 @@ def main():
                     for violation in compliance['violations']:
                         st.write(f"- ⚠️ {violation}")
     
-    with tab4:
+    with tab5:
         st.header("👷 Worker Reports")
         
         # Initialize report generator
@@ -645,7 +876,7 @@ def main():
         else:
             st.info("No worker data available. Start the live detection to collect worker data.")
     
-    with tab5:
+    with tab6:
         st.header("⚙️ Settings")
         
         st.subheader("🔧 Compliance Rules")

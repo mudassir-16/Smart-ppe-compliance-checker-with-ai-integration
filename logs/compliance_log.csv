@@ -1,25 +1,2 @@
-2025-09-11T14:59:26.189128,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Safety Vest, NO-Mask","NO-Mask, Person, NO-Safety Vest, NO-Hardhat, Person",5,realtime
-2025-09-11T15:50:11.988141,False,0.0,"Hardhat, Safety Vest",NO-Safety Vest,"Person, NO-Safety Vest",2,realtime
-2025-09-11T15:51:04.527956,False,0.0,"Hardhat, Safety Vest",,Person,1,realtime
-2025-09-11T15:52:48.134321,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,"NO-Hardhat, NO-Hardhat",2,realtime
-2025-09-11T15:53:38.147169,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,"NO-Hardhat, Person",2,realtime
-2025-09-11T15:54:27.626143,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Safety Vest","Person, NO-Hardhat, NO-Safety Vest",3,realtime
-2025-09-11T15:55:17.918304,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,"NO-Hardhat, Person",2,realtime
-2025-09-11T15:56:07.913319,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,NO-Hardhat,1,realtime
-2025-09-11T15:56:58.045013,False,0.0,"Hardhat, Safety Vest",,Mask,1,realtime
-2025-09-11T15:57:47.993328,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,NO-Hardhat,1,realtime
-2025-09-11T15:58:38.145017,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Mask","NO-Hardhat, NO-Mask, NO-Hardhat, Person",4,realtime
-2025-09-11T15:59:27.702913,False,0.0,"Hardhat, Safety Vest",NO-Safety Vest,NO-Safety Vest,1,realtime
-2025-09-11T16:00:17.897526,False,0.0,"Hardhat, Safety Vest",NO-Safety Vest,NO-Safety Vest,1,realtime
-2025-09-11T16:01:07.697398,False,0.0,"Hardhat, Safety Vest",,Person,1,realtime
-2025-09-11T16:02:11.175318,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Safety Vest","NO-Hardhat, NO-Safety Vest",2,realtime
-2025-09-11T16:04:08.843532,False,0.0,"Hardhat, Safety Vest",NO-Hardhat,NO-Hardhat,1,realtime
-2025-09-11T19:52:42.445988,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Safety Vest, NO-Mask","NO-Mask, NO-Hardhat, NO-Safety Vest, NO-Hardhat, Person, Person, NO-Mask, Person",8,realtime
-2025-09-11T19:53:37.404302,False,50.0,Safety Vest,"NO-Hardhat, NO-Safety Vest, NO-Mask","Person, Person, Person, NO-Safety Vest, Person, Hardhat, Hardhat, NO-Hardhat, Person, NO-Safety Vest, NO-Mask",11,realtime
-2025-09-11T19:54:07.615351,False,100.0,,"NO-Hardhat, NO-Mask","Person, Safety Vest, Person, Hardhat, Hardhat, Person, Safety Vest, Safety Vest, Person, NO-Hardhat, NO-Mask, Hardhat, NO-Mask, Safety Vest",14,realtime
-2025-09-11T19:54:37.835047,False,0.0,"Hardhat, Safety Vest",NO-Safety Vest,"Person, NO-Safety Vest",2,realtime
-2025-09-11T19:55:59.157805,False,0.0,"Hardhat, Safety Vest",NO-Safety Vest,"NO-Safety Vest, Person",2,realtime
-2025-09-11T19:56:29.574007,False,0.0,"Hardhat, Safety Vest","NO-Hardhat, NO-Safety Vest, NO-Mask","NO-Hardhat, Person, NO-Safety Vest, NO-Hardhat, Person, NO-Mask, Person, NO-Hardhat, NO-Safety Vest",9,realtime
-2025-09-11T20:00:09.333065,False,33.33333333333333,"Safety Vest, Mask","NO-Hardhat, NO-Safety Vest, NO-Mask","Hardhat, Person, NO-Hardhat, NO-Safety Vest, NO-Safety Vest, NO-Hardhat, Person, NO-Mask, Person, NO-Hardhat, NO-Safety Vest, Person",12,realtime
-2025-09-11T20:32:14.864760,False,50.0,Safety Vest,"NO-Hardhat, NO-Safety Vest","Person, Person, Person, NO-Hardhat, Person, Hardhat, Hardhat, NO-Safety Vest",8,realtime
-2025-09-11T20:45:30.711900,False,0.0,"Hardhat, Safety Vest","NO-Safety Vest, NO-Mask","NO-Mask, Person, Person, NO-Safety Vest",4,realtime
+timestamp,compliant,score,missing_items,violations,detection_count,frame_number,worker_role,current_zone,role_compliant,behavior_score,pose_detected,behavior_violations,emergency_level,emergency_score
+2025-09-14T12:18:02.755739,True,95.0,,,2,1,construction_worker,construction_site,True,85.0,True,,none,0

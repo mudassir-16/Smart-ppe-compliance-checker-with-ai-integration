@@ -2,6 +2,7 @@
 Configuration file for Smart PPE Compliance Checker
 """
 import os
+from dotenv import load_dotenv
 from pathlib import Path
 
 # Project paths
@@ -10,6 +11,9 @@ MODEL_PATH = PROJECT_ROOT / "archive (1)" / "runs" / "detect" / "yolov9e_ppe_css
 DATA_CONFIG = PROJECT_ROOT / "archive (1)" / "data.yaml"
 LOGS_DIR = PROJECT_ROOT / "logs"
 OUTPUT_DIR = PROJECT_ROOT / "output"
+
+# Load environment variables from .env if present
+load_dotenv()
 
 # Create directories if they don't exist
 LOGS_DIR.mkdir(exist_ok=True)
@@ -82,3 +86,8 @@ PRIVACY_SETTINGS = {
     "store_video": False,
     "edge_processing_only": True
 }
+
+# Gemini / LLM settings
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+GEMINI_ENABLED = bool(GEMINI_API_KEY)

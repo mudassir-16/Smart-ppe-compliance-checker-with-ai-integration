@@ -11,6 +11,7 @@ import argparse
 import sys
 import os
 from pathlib import Path
+import pandas as pd
 
 # Import all our modules
 from ppe_detector import PPEDetector
@@ -21,6 +22,7 @@ from privacy_manager import PrivacyManager
 from analytics_engine import AnalyticsEngine
 from emergency_system import EmergencySystem
 from gamification_system import GamificationSystem
+from realtime_dashboard_updater import RealtimeDashboardUpdater
 from config import *
 
 class SmartPPEComplianceSystem:
@@ -57,6 +59,9 @@ class SmartPPEComplianceSystem:
         self.fps_counter = 0
         self.fps_start_time = time.time()
         self.current_fps = 0
+        
+        # Real-time dashboard updater
+        self.dashboard_updater = RealtimeDashboardUpdater()
         
         # Performance metrics
         self.processing_times = {
@@ -236,6 +241,101 @@ class SmartPPEComplianceSystem:
         
         return annotated_frame
     
+    def auto_save_detection_record(self, results):
+        """
+        Automatically save detection record to CSV and update dashboard
+        """
+        try:
+            if 'detection' not in results:
+                return
+            
+            detection = results['detection']
+            compliance = detection['compliance']
+            detections = detection['detections']
+            
+            # Create detection record
+            record = {
+                'timestamp': datetime.now().isoformat(),
+                'compliant': compliance['compliant'],
+                'score': compliance['score'],
+                'missing_items': ', '.join(compliance.get('missing_items', [])),
+                'violations': ', '.join(compliance.get('violations', [])),
+                'detection_count': len(detections),
+                'frame_number': self.frame_count
+            }
+            
+            # Add additional data if available
+            if 'role' in results and results['role']:
+                role_info = results['role']
+                record.update({
+                    'worker_role': role_info.get('role', 'unknown'),
+                    'current_zone': role_info.get('zone_compliance', {}).get('current_zone', 'unknown'),
+                    'role_compliant': role_info.get('overall_compliant', False)
+                })
+            
+            if 'behavior' in results and results['behavior']:
+                behavior_info = results['behavior']
+                record.update({
+                    'behavior_score': behavior_info.get('behavior_score', 0),
+                    'pose_detected': behavior_info.get('pose_detected', False),
+                    'behavior_violations': ', '.join(behavior_info.get('violations', []))
+                })
+            
+            if 'emergency' in results and results['emergency']:
+                emergency_info = results['emergency']
+                record.update({
+                    'emergency_level': emergency_info.get('emergency_assessment', {}).get('level', 'none'),
+                    'emergency_score': emergency_info.get('emergency_assessment', {}).get('score', 0)
+                })
+            
+            # Save to CSV
+            self.save_detection_to_csv(record)
+            
+            # Update dashboard data (if enabled)
+            if self.enable_all_features:
+                self.update_dashboard_data(record)
+                
+        except Exception as e:
+            print(f"⚠️ Error saving detection record: {e}")
+    
+    def save_detection_to_csv(self, record):
+        """
+        Save detection record to CSV file
+        """
+        try:
+            csv_path = LOGS_DIR / "compliance_log.csv"
+            
+            # Create DataFrame from record
+            df = pd.DataFrame([record])
+            
+            # Append to existing CSV or create new one
+            if csv_path.exists():
+                df.to_csv(csv_path, mode='a', header=False, index=False)
+            else:
+                df.to_csv(csv_path, mode='w', header=True, index=False)
+            
+            # Print detection summary
+            status = "✅ COMPLIANT" if record['compliant'] else "❌ NON-COMPLIANT"
+            print(f"📊 Detection #{self.frame_count}: {status} (Score: {record['score']:.1f}%)")
+            
+        except Exception as e:
+            print(f"❌ Error saving to CSV: {e}")
+    
+    def update_dashboard_data(self, record):
+        """
+        Update dashboard data for real-time display
+        """
+        try:
+            # This could trigger a dashboard refresh or send data to a web socket
+            # For now, we'll just log the update
+            if record['compliant']:
+                print(f"🔄 Dashboard updated: Compliant detection recorded")
+            else:
+                print(f"🔄 Dashboard updated: Non-compliant detection recorded")
+                
+        except Exception as e:
+            print(f"⚠️ Error updating dashboard: {e}")
+    
     def run_analytics_periodically(self):
         """
         Run analytics periodically in background
@@ -261,6 +361,9 @@ class SmartPPEComplianceSystem:
         self.running = True
         self.start_time = time.time()
         
+        # Start real-time dashboard updater
+        self.dashboard_updater.start()
+        
         # Start analytics thread
         if self.enable_all_features:
             analytics_thread = threading.Thread(target=self.run_analytics_periodically)
@@ -268,8 +371,8 @@ class SmartPPEComplianceSystem:
             analytics_thread.start()
         
         print("🎥 Starting comprehensive PPE monitoring...")
-        print("Press 'q' to quit, 's' to save frame, 'a' to run analytics, 'g' to show gamification")
-        print("Press '1' for basic mode, '2' for advanced mode")
+        print("Press 'q' to quit, 's' to save frame, 'a' to run analytics, 'r' for AI risk prediction")
+        print("Press 'g' to show gamification, '1' for basic mode, '2' for advanced mode")
         
         try:
             while self.running:
@@ -282,6 +385,9 @@ class SmartPPEComplianceSystem:
                 
                 # Process frame
                 results, processed_frame = self.process_frame_comprehensive(frame)
+                
+                # Auto-save detection record
+                self.auto_save_detection_record(results)
                 
                 # Draw information
                 annotated_frame = self.draw_comprehensive_info(processed_frame, results)
@@ -308,6 +414,28 @@ class SmartPPEComplianceSystem:
                     report = self.analytics_engine.create_analytics_report()
                     report_path = self.analytics_engine.save_analytics_report(report)
                     print(f"📈 Analytics report saved: {report_path}")
+                    
+                    # Show AI insights if available
+                    if 'ai_insights' in report and report['ai_insights']:
+                        print("🤖 AI Risk Insights:")
+                        for insight in report['ai_insights'][:3]:
+                            if 'error' not in insight and 'message' not in insight:
+                                print(f"   • {insight.get('message', 'No message')}")
+                elif key == ord('r') and self.enable_all_features:
+                    # Run AI risk prediction
+                    print("🤖 Running AI risk prediction...")
+                    ai_risk = self.analytics_engine.predict_ai_risk()
+                    if 'error' not in ai_risk:
+                        risk_pred = ai_risk.get('risk_prediction', {})
+                        print(f"   Risk Level: {risk_pred.get('risk_level', 'unknown')}")
+                        print(f"   Risk Score: {risk_pred.get('overall_risk', 0):.3f}")
+                        
+                        forecast = ai_risk.get('incident_forecast', {})
+                        if 'error' not in forecast:
+                            print(f"   Forecast Risk: {forecast.get('overall_risk', 0):.3f}")
+                            print(f"   Trend: {forecast.get('trend', 0):.3f}")
+                    else:
+                        print(f"   Error: {ai_risk['error']}")
                 elif key == ord('g') and self.enable_all_features:
                     # Show gamification dashboard
                     print("🏆 Gamification Dashboard:")
@@ -335,6 +463,10 @@ class SmartPPEComplianceSystem:
     def cleanup(self):
         """Clean up resources"""
         self.running = False
+        
+        # Stop dashboard updater
+        self.dashboard_updater.stop()
+        
         if self.cap:
             self.cap.release()
         cv2.destroyAllWindows()

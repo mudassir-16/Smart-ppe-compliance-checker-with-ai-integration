@@ -15,6 +15,14 @@ from sklearn.preprocessing import StandardScaler
 import warnings
 warnings.filterwarnings('ignore')
 
+# Import AI Risk Predictor
+try:
+    from ai_risk_predictor import AIRiskPredictor
+    AI_RISK_AVAILABLE = True
+except ImportError:
+    AI_RISK_AVAILABLE = False
+    print("⚠️ AI Risk Predictor not available - install transformers for advanced features")
+
 class AnalyticsEngine:
     def __init__(self):
         """
@@ -36,6 +44,16 @@ class AnalyticsEngine:
         self.condition_data = self.load_condition_data()
         self.behavior_data = self.load_behavior_data()
         self.role_data = self.load_role_data()
+        
+        # Initialize AI Risk Predictor if available
+        self.ai_risk_predictor = None
+        if AI_RISK_AVAILABLE:
+            try:
+                self.ai_risk_predictor = AIRiskPredictor()
+                print("✅ AI Risk Predictor initialized")
+            except Exception as e:
+                print(f"⚠️ Failed to initialize AI Risk Predictor: {e}")
+                self.ai_risk_predictor = None
     
     def load_compliance_data(self):
         """Load compliance data from CSV"""
@@ -242,7 +260,7 @@ class AnalyticsEngine:
         
         # Time-based features
         df['hour'] = df['timestamp'].dt.hour
-        df['day_of_week'] = df['timestamp'].dt.dayofweek
+        df['day_of_week'] = df['timestamp'].dt.weekday
         df['is_weekend'] = df['day_of_week'].isin([5, 6]).astype(int)
         
         # Analyze patterns
@@ -324,6 +342,101 @@ class AnalyticsEngine:
         
         return insights
     
+    def predict_ai_risk(self, current_data=None):
+        """
+        Predict risk using AI models
+        """
+        if not self.ai_risk_predictor:
+            return {"error": "AI Risk Predictor not available"}
+        
+        try:
+            # Use current data or create default
+            if current_data is None:
+                current_data = {
+                    'timestamp': datetime.now(),
+                    'score': 75,
+                    'compliant': True,
+                    'missing_items': [],
+                    'violations': []
+                }
+            
+            # Get AI risk prediction
+            risk_prediction = self.ai_risk_predictor.predict_compliance_risk(current_data)
+            
+            # Get incident forecast
+            incident_forecast = self.ai_risk_predictor.predict_incident_forecast()
+            
+            return {
+                'risk_prediction': risk_prediction,
+                'incident_forecast': incident_forecast,
+                'ai_available': True
+            }
+            
+        except Exception as e:
+            return {"error": f"AI risk prediction failed: {e}"}
+    
+    def generate_ai_insights(self):
+        """
+        Generate AI-powered insights
+        """
+        if not self.ai_risk_predictor:
+            return {"error": "AI Risk Predictor not available"}
+        
+        try:
+            # Get AI risk report
+            ai_report = self.ai_risk_predictor.generate_risk_report()
+            
+            # Extract key insights
+            insights = []
+            
+            if 'current_risk_assessment' in ai_report:
+                risk_assessment = ai_report['current_risk_assessment']
+                risk_level = risk_assessment.get('risk_level', 'unknown')
+                risk_score = risk_assessment.get('overall_risk', 0)
+                
+                if risk_level in ['high', 'critical']:
+                    insights.append({
+                        'type': 'ai_risk',
+                        'severity': 'high',
+                        'message': f"AI predicts {risk_level} risk level (score: {risk_score:.2f})",
+                        'action': 'Implement immediate safety measures and increase monitoring'
+                    })
+                elif risk_level == 'medium':
+                    insights.append({
+                        'type': 'ai_risk',
+                        'severity': 'medium',
+                        'message': f"AI predicts {risk_level} risk level (score: {risk_score:.2f})",
+                        'action': 'Monitor closely and prepare preventive measures'
+                    })
+            
+            if 'incident_forecast' in ai_report and 'error' not in ai_report['incident_forecast']:
+                forecast = ai_report['incident_forecast']
+                overall_risk = forecast.get('overall_risk', 0)
+                trend = forecast.get('trend', 0)
+                
+                if overall_risk > 0.7:
+                    insights.append({
+                        'type': 'ai_forecast',
+                        'severity': 'high',
+                        'message': f"AI forecasts high incident probability ({overall_risk:.2f})",
+                        'action': 'Prepare emergency response and increase supervision'
+                    })
+                elif trend > 0.1:
+                    insights.append({
+                        'type': 'ai_forecast',
+                        'severity': 'medium',
+                        'message': f"AI detects increasing risk trend ({trend:.3f})",
+                        'action': 'Monitor trend and implement preventive measures'
+                    })
+            
+            return {
+                'insights': insights,
+                'ai_report': ai_report
+            }
+            
+        except Exception as e:
+            return {"error": f"AI insights generation failed: {e}"}
+    
     def create_analytics_report(self):
         """
         Create comprehensive analytics report
@@ -343,6 +456,20 @@ class AnalyticsEngine:
             'risk_prediction': self.predict_compliance_risks(),
             'insights': self.generate_insights()
         }
+        
+        # Add AI-powered insights if available
+        if self.ai_risk_predictor:
+            try:
+                ai_insights = self.generate_ai_insights()
+                if 'error' not in ai_insights:
+                    report['ai_insights'] = ai_insights['insights']
+                    report['ai_risk_prediction'] = self.predict_ai_risk()
+                else:
+                    report['ai_insights'] = [{"error": ai_insights['error']}]
+            except Exception as e:
+                report['ai_insights'] = [{"error": f"AI analysis failed: {e}"}]
+        else:
+            report['ai_insights'] = [{"message": "AI Risk Predictor not available"}]
         
         return report
     

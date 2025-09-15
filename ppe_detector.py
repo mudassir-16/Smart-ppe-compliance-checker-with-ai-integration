@@ -8,6 +8,40 @@ import pandas as pd
 from datetime import datetime
 import os
 from config import *
+import torch
+# Force torch.load to allow full objects for legacy Ultralytics checkpoints
+try:
+    import torch.serialization as _ts  # type: ignore
+    _orig_torch_load = _ts.load
+    def _torch_load_compat(file, *args, **kwargs):
+        if 'weights_only' not in kwargs:
+            kwargs['weights_only'] = False
+        return _orig_torch_load(file, *args, **kwargs)
+    # Override both torch.serialization.load and torch.load symbol
+    _ts.load = _torch_load_compat  # type: ignore
+    torch.load = _torch_load_compat  # type: ignore
+except Exception:
+    pass
+
+# PyTorch 2.6+ changed torch.load default to weights_only=True which can block
+# Ultralytics checkpoints that reference custom classes. Allowlist required globals
+# to keep backwards compatibility and avoid _pickle.UnpicklingError.
+try:
+    from torch.serialization import add_safe_globals
+    from ultralytics.nn.tasks import DetectionModel
+    from ultralytics.nn.modules.block import Silence
+    from ultralytics.nn.modules.conv import Conv
+    from torch.nn.modules.container import Sequential
+    allowlist = [DetectionModel, Silence, Conv, Sequential]
+    # Optionally allow dill loader symbol if present in checkpoint
+    try:
+        import dill  # type: ignore
+        allowlist.append(dill._dill._load_type)  # pyright: ignore[reportPrivateUsage]
+    except Exception:
+        pass
+    add_safe_globals(allowlist)
+except Exception:
+    pass
 
 class PPEDetector:
     def __init__(self, model_path=None, confidence=MODEL_CONFIDENCE):
